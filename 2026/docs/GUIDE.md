@@ -1,4 +1,10 @@
-# Local walkthrough
+# Funding an epoch
+
+Deploy with an NFT collection, reward token, duration in seconds and per-second reward in token base units. Transfer the reward budget to escrow. A depositor approves escrow for the NFT, then calls stake. There is no global denominator or shared emission curve.
+
+The entitlement is fixed at entry. A later entrant may fail if existing reservations exhaust the budget. exit(id, false) becomes available at the end timestamp. Emergency mode is final and pays zero even after maturity. There is no automatic renewal.
+
+## Local walkthrough
 
 Deploy.run initializes the contracts. LocalDemo.run also performs the interactions below. The broadcast sender owns the initial balances and roles. Amounts use base units unless scaled by ether.
 
@@ -10,27 +16,63 @@ Deploy.run initializes the contracts. LocalDemo.run also performs the interactio
         coin.faucet(address(pool), 2000);
         pass.setApprovalForAll(address(pool), true);
         pool.stake(1);
-        
+
 ~~~
 
-## Interface notes
+## Contract reference
 
-@notice The sponsor funds a fixed reward per NFT for one epoch. Staking reserves the entire remaining obligation immediately. Early exit returns the NFT without rewards and restores that reservation.
-@notice Local demonstration asset. Anyone can mint, so never use it as live collateral.
-contract DemoAsset is ERC20 {
-@notice Create test balances in base units.
+### `faucet`
 
-- function faucet(address to, uint256 n) external {
-contract Pass is ERC721 {
-@notice Single-epoch escrow for a trusted NFT collection and a standard reward asset.
-contract EpochStake {
-@notice Reserve one full entitlement before accepting custody.
+Create test balances in base units.
 
-- function stake(uint256 id) external {
-@notice Use emergency mode to bypass the reward transfer even after expiry.
+~~~solidity
+function faucet(address to, uint256 n) external
+~~~
 
-- function exit(uint256 id, bool emergency) external {
+### `stake`
 
-## Reproduce measurements
+Reserve one full entitlement before accepting custody.
 
-Run forge snapshot to refresh .gas-snapshot. Compare numbers only with the same compiler, optimizer and test inputs. Use forge test -vvvv for per-call event and balance traces.
+~~~solidity
+function stake(uint256 id) external
+~~~
+
+### `exit`
+
+Use emergency mode to bypass the reward transfer even after expiry.
+
+~~~solidity
+function exit(uint256 id, bool emergency) external
+~~~
+
+## Reproduce verification
+
+Use `forge test --match-contract Boundaries -vvvv` for edge cases and `forge test --match-contract Suite` for the complete workflow, fuzz cases and invariants. Run `forge coverage` and inspect the row for `src/EpochStake.sol`. The combined total also includes dependency code. A passing invariant only checks the property written in the test over the generated calls.
+
+Local verification used Forge 1.3.5 and Solidity 0.8.30 with the Cancun EVM and 200 optimizer runs. The configuration targets Solidity 0.8.39. Regenerate gas measurements with `forge snapshot` when changing the compiler.
+
+## Continuous integration configuration
+
+The following workflow is provided for review. It is inactive until installed at `.github/workflows/portfolio.yml` in the repository root.
+
+~~~yaml
+name: Portfolio checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - run: |
+          if [ -d 2026 ]; then cd 2026; fi
+          make deps check demo
+          forge test --gas-report
+          forge coverage
+~~~
