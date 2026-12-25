@@ -1,3 +1,4 @@
+Boundaries:testReservations() (gas: 176429)
 Suite:invariantAccounting() (runs: 64, calls: 2048, reverts: 1517)
-Suite:testFuzzExit(uint32) (runs: 1000, Î¼: 106043, ~: 106044)
+Suite:testFuzzExit(uint32) (runs: 1000, μ: 106043, ~: 106044)
 Suite:testWorkflow() (gas: 139692)
